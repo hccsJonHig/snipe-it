@@ -23,13 +23,27 @@ class AssetObserver
             // load useful bits
             $asset->loadMissing(['model', 'location']);
 
-            // ----- Assigned To (human) -----
-            $assignedDisplay = '—';
-            if ($asset->assigned_type === User::class) {
-                if ($u = User::find($asset->assigned_to)) {
-                    $assignedDisplay = trim("{$u->first_name} {$u->last_name}") ?: ($u->username ?? "User #{$asset->assigned_to}");
-                } else {
-                    $assignedDisplay = "User #{$asset->assigned_to}";
+        if (array_key_exists('checkout_counter', $attributes) && array_key_exists('checkout_counter', $attributesOriginal)){
+            $same_checkout_counter = (($attributes['checkout_counter'] == $attributesOriginal['checkout_counter']));
+        }
+
+        if (array_key_exists('checkin_counter', $attributes)  && array_key_exists('checkin_counter', $attributesOriginal)){
+            $same_checkin_counter = (($attributes['checkin_counter'] == $attributesOriginal['checkin_counter']));
+        }
+
+        // If the asset isn't being checked out or audited, log the update.
+        // (Those other actions already create log entries.)
+	    if (($attributes['assigned_to'] == $attributesOriginal['assigned_to'])
+	    && ($same_checkout_counter) && ($same_checkin_counter)
+            && ((isset( $attributes['next_audit_date']) ? $attributes['next_audit_date'] : null) == (isset($attributesOriginal['next_audit_date']) ? $attributesOriginal['next_audit_date']: null))
+            && ($attributes['last_checkout'] == $attributesOriginal['last_checkout']) && (!$restoring_or_deleting))
+        {
+            $changed = [];
+
+            foreach ($asset->getRawOriginal() as $key => $value) {
+                if ((array_key_exists($key, $asset->getAttributes())) && ($asset->getRawOriginal()[$key] != $asset->getAttributes()[$key])) {
+                    $changed[$key]['old'] = $asset->getRawOriginal()[$key];
+                    $changed[$key]['new'] = $asset->getAttributes()[$key];
                 }
             } elseif ($asset->assigned_type === Location::class) {
                 $loc = $asset->location ?: Location::withTrashed()->find($asset->assigned_to);
@@ -145,7 +159,17 @@ HTML;
      */
     private function latestActionContext(Asset $asset): array
     {
-        $out = ['note' => null, 'user' => null];
+        if ($settings = Setting::getSettings()) {
+            $tag = $asset->asset_tag;
+            $prefix = (string)($settings->auto_increment_prefix ?? '');
+            $number = substr($tag, strlen($prefix));
+            // IF - auto_increment_assets is on, AND (there is no prefix OR the prefix matches the start of the tag)
+            //      AND the rest of the string after the prefix is all digits, THEN...
+            if ($settings->auto_increment_assets && ($prefix=='' || strpos($tag, $prefix) === 0) && preg_match('/\d+/',$number) === 1) {
+                // new way of auto-trueing-up auto_increment ID's
+                $next_asset_tag = intval($number, 10) + 1;
+                // we had to use 'intval' because the $number could be '01234' and
+                // might get interpreted in Octal instead of decimal
 
         $candidates = [
             ['cls' => 'App\Models\Actionlog', 'note_cols' => ['note','notes','log'], 'actor_cols' => ['created_by','user_id'], 'scopes' => ['item_type','item_id']],
