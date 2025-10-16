@@ -549,3 +549,24 @@ Route::middleware(['auth'])->get(
     '/',
     [DashboardController::class, 'index']
 )->name('home');
+Route::get("/log-ping", function () {
+    \Log::info("route ping ".now());
+    return "logged";
+});
+
+Route::get("/repair-test/{id}", function ($id) {
+    $a = \App\Models\Asset::findOrFail($id);
+
+    // Flip away from 6 if it already is 6, so we can re-trigger
+    if ((int)$a->status_id === 6) {
+        $a->status_id = 5; // any other status
+        $a->save();
+    }
+
+    $a->notes = "Observer test: move to Repair at ".now();
+    $a->status_id = 6;   // target "Repair"
+    $a->save();
+
+    \Log::info("route repair-test saved", [id => $a->id, status_id => $a->status_id]);
+    return "OK: asset {$a->id} now status_id={$a->status_id}";
+});

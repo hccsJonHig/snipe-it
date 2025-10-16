@@ -8,6 +8,8 @@ services:
       context: .
       dockerfile: Dockerfile.alpine
     container_name: snipeit
+    volumes:
+      - ./public:/var/www/html/public
     ports:
       - "8000:80"
     depends_on:
@@ -19,6 +21,7 @@ services:
         restart: true
     env_file:
       - .env.dev.docker
+      - .env.dev.local
 
   mariadb:
     image: mariadb:11.5.2
@@ -26,6 +29,7 @@ services:
       - db:/var/lib/mysql
     env_file:
       - .env.dev.docker
+      - .env.dev.local
     ports:
       - "3306:3306"
     healthcheck:
